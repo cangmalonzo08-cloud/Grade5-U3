@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>BOYS vs GIRLS: THE BATTLE</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Arial Black', sans-serif; background: #222; color: white; user-select: none; touch-action: none; }
+        
+        #game-bg {
+            position: fixed; inset: 0;
+            background: url('background.jpg') no-repeat center center;
+            background-size: cover;
+            z-index: -1;
+            filter: brightness(0.5);
+        }
+
+        #arena { position: relative; width: 100vw; height: 45vh; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        #rope { position: absolute; width: 400vw; height: 12px; background: #8B4513; border: 3px solid #5D2E0A; z-index: 1; transition: left 0.3s ease-out; left: -150vw; top: 75%; }
+        
+        .team-container { position: absolute; display: flex; transition: left 0.3s ease-out; bottom: 10px; z-index: 5; }
+        #team-boys { left: 10vw; }
+        #team-girls { right: 10vw; flex-direction: row-reverse; }
+        
+        .char { width: 160px; height: 160px; object-fit: contain; }
+        #team-girls .char { transform: scaleX(-1); }
+
+        .hud { position: absolute; top: 0; width: 100%; display: flex; justify-content: center; align-items: center; gap: 50px; z-index: 100; padding: 15px; background: rgba(0,0,0,0.7); }
+        .timer { background: yellow; color: black; padding: 5px 30px; border-radius: 40px; font-size: 45px; border: 4px solid black; min-width: 80px; text-align: center; }
+        .score-display { font-size: 45px; font-weight: bold; text-shadow: 3px 3px #000; }
+        .b-text { color: #00a2ff; }
+        .g-text { color: #ff4d4d; }
+
+        #quiz-container { display: flex; height: 55vh; background: rgba(0,0,0,0.4); }
+        .side { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; position: relative; padding: 10px; }
+        #side-boys { border-right: 4px solid white; }
+
+        .vocab-pic { width: 240px; height: 180px; border: 8px solid white; border-radius: 20px; background: white; object-fit: cover; }
+        .options { display: flex; gap: 20px; width: 100%; justify-content: center; }
+        
+        .btn { 
+            padding: 20px 30px; font-size: 32px; border: none; border-radius: 20px; 
+            cursor: pointer; font-weight: bold; text-transform: lowercase; 
+            min-width: 180px; background: white; color: black; 
+            border-bottom: 8px solid #999;
+        }
+        .btn:active { transform: translateY(4px); border-bottom-width: 2px; }
+        
+        .frozen { filter: grayscale(1) brightness(0.2); pointer-events: none; }
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.9); display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 2000; text-align: center; }
+        
+        #winner-pic { width: 300px; height: 300px; display: none; margin-bottom: 20px; border-radius: 20px; border: 10px solid gold; }
+        .main-btn { padding: 35px 90px; font-size: 50px; background: #00ff00; border-radius: 25px; cursor: pointer; font-weight: bold; border:none; border-bottom: 12px solid #008800; }
+    </style>
+</head>
+<body>
+
+    <div id="game-bg"></div>
+
+    <audio id="snd-correct" src="correct.mp3"></audio>
+    <audio id="snd-wrong" src="wrong.mp3"></audio>
+    <audio id="snd-clap" src="https://www.soundjay.com/human/sounds/applause-01.mp3"></audio>
+
+    <div class="hud">
+        <div class="score-display b-text">BOYS: <span id="pts-boys">0</span></div>
+        <div class="timer" id="timer">60</div>
+        <div class="score-display g-text">GIRLS: <span id="pts-girls">0</span></div>
+    </div>
+
+    <div id="arena">
+        <div id="rope"></div>
+        <div id="team-boys" class="team-container">
+            <img src="pika.png" class="char">
+            <img src="pika.png" class="char" style="margin-top: -20px;">
+            <img src="pika.png" class="char">
+        </div>
+        <div id="team-girls" class="team-container">
+            <img src="eevee.png" class="char">
+            <img src="eevee.png" class="char" style="margin-top: -20px;">
+            <img src="eevee.png" class="char">
+        </div>
+    </div>
+
+    <div id="quiz-container">
+        <div id="side-boys" class="side">
+            <img id="img-boys" class="vocab-pic">
+            <div class="options" id="opts-boys"></div>
+        </div>
+        <div id="side-girls" class="side">
+            <img id="img-girls" class="vocab-pic">
+            <div class="options" id="opts-girls"></div>
+        </div>
+    </div>
+
+    <div id="start-screen" class="overlay">
+        <h1 style="font-size: 130px; color: yellow; margin: 0; text-shadow: 5px 5px #000;">BOYS vs GIRLS</h1>
+        <br>
+        <button class="main-btn" onclick="startGame()">START GAME</button>
+    </div>
+
+    <div id="end-screen" class="overlay" style="display:none;">
+        <img id="winner-pic">
+        <h1 id="winner-text" style="font-size: 80px; color: gold;"></h1>
+        <button class="main-btn" onclick="location.reload()">PLAY AGAIN</button>
+    </div>
+
+    <script>
+        const words = ["bread", "chicken", "salad", "soup", "noodles", "pizza", "spaghetti", "sandwich", "fries", "sushi", "steak"];
+        let timeLeft = 60, scoreDiff = 0, boysTotal = 0, girlsTotal = 0, gameActive = false;
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function beep(freq, type, dur) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + dur);
+        }
+
+        function playSnd(id, type) {
+            const s = document.getElementById(id);
+            s.currentTime = 0;
+            s.play().catch(() => {
+                if(type === 'correct') beep(800, 'sine', 0.1);
+                if(type === 'wrong') beep(200, 'sawtooth', 0.3);
+            });
+        }
+
+        function startGame() {
+            audioCtx.resume();
+            document.getElementById('start-screen').style.display = 'none';
+            gameActive = true;
+            updateQuestion('boys');
+            updateQuestion('girls');
+            
+            const timerInt = setInterval(() => {
+                if(!gameActive) { clearInterval(timerInt); return; }
+                timeLeft--;
+                document.getElementById('timer').innerText = timeLeft;
+                if(timeLeft <= 0) endGame();
+            }, 1000);
+        }
+
+        function updateQuestion(team) {
+            const correctWord = words[Math.floor(Math.random() * words.length)];
+            let wrongWord = words[Math.floor(Math.random() * words.length)];
+            while(wrongWord === correctWord) wrongWord = words[Math.floor(Math.random() * words.length)];
+
+            document.getElementById(`img-${team}`).src = `${correctWord}.jpg`;
+            const optsDiv = document.getElementById(`opts-${team}`);
+            optsDiv.innerHTML = '';
+            
+            [correctWord, wrongWord].sort(() => Math.random() - 0.5).forEach(word => {
+                const b = document.createElement('button');
+                b.className = 'btn';
+                b.innerText = word;
+                b.onpointerdown = (e) => { e.preventDefault(); checkAnswer(team, word, correctWord); };
+                optsDiv.appendChild(b);
+            });
+        }
+
+        function checkAnswer(team, selected, correct) {
+            if(!gameActive) return;
+            if(selected === correct) {
+                playSnd('snd-correct', 'correct');
+                if(team === 'boys') { 
+                    scoreDiff--; // Bawas = Hila Pakaliwa (Boys side)
+                    boysTotal++; 
+                    document.getElementById('pts-boys').innerText = boysTotal; 
+                }
+                else { 
+                    scoreDiff++; // Dagdag = Hila Pakanan (Girls side)
+                    girlsTotal++; 
+                    document.getElementById('pts-girls').innerText = girlsTotal; 
+                }
+                updateRope();
+                updateQuestion(team);
+            } else {
+                playSnd('snd-wrong', 'wrong');
+                freezeTeam(team);
+            }
+        }
+
+        function updateRope() {
+            // Ngayon, bawat +1 point ng Girls, usog pakanan ng 50px
+            // Bawat +1 point ng Boys, usog pakaliwa ng 50px
+            const shift = scoreDiff * 50; 
+            document.getElementById('rope').style.left = `calc(-150vw + ${shift}px)`;
+            document.getElementById('team-boys').style.left = `calc(10vw + ${shift}px)`;
+            document.getElementById('team-girls').style.right = `calc(10vw - ${shift}px)`;
+        }
+
+        function freezeTeam(team) {
+            const side = document.getElementById(`side-${team}`);
+            side.classList.add('frozen');
+            setTimeout(() => side.classList.remove('frozen'), 2000);
+        }
+
+        function endGame() {
+            gameActive = false;
+            const end = document.getElementById('end-screen');
+            const winImg = document.getElementById('winner-pic');
+            const winTxt = document.getElementById('winner-text');
+            
+            const clap = document.getElementById('snd-clap');
+            clap.play().catch(() => beep(500, 'sine', 1));
+
+            end.style.display = 'flex';
+            winImg.style.display = 'block';
+
+            if(scoreDiff < 0) { // Mas maraming bawas = Boys winner
+                winTxt.innerText = "BOYS ARE THE WINNERS!";
+                winImg.src = "pika.png";
+            } else if(scoreDiff > 0) { // Mas maraming dagdag = Girls winner
+                winTxt.innerText = "GIRLS ARE THE WINNERS!";
+                winImg.src = "eevee.png";
+            } else {
+                winTxt.innerText = "IT'S A DRAW!";
+                winImg.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

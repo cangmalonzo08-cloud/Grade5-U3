@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SPELLING FIGHTER: FACE-TO-FACE</title>
+    <style>
+        body { margin: 0; font-family: 'Arial Black', sans-serif; background: #000; color: white; overflow: hidden; }
+        #game-bg { position: fixed; inset: 0; background: radial-gradient(circle, #1a1a1a 0%, #000 100%); z-index: -1; }
+
+        /* HUD */
+        .hud { position: fixed; top: 0; width: 100%; height: 80px; display: flex; justify-content: space-around; align-items: center; background: rgba(0,0,0,0.9); z-index: 1000; border-bottom: 4px solid #ffcc00; }
+        .hp-container { width: 40%; text-align: center; }
+        .hp-bar { width: 100%; height: 30px; background: #333; border: 3px solid #fff; border-radius: 15px; overflow: hidden; }
+        .hp-fill { height: 100%; background: #0f0; width: 100%; transition: width 0.3s; }
+
+        /* Arena */
+        #arena { height: 50vh; display: flex; justify-content: space-between; align-items: center; padding: 0 5vw; margin-top: 80px; position: relative; }
+        .char-box { width: 320px; z-index: 10; position: relative; transition: transform 0.1s; }
+        .char { width: 320px; height: 320px; object-fit: contain; }
+
+        /* THE FACING FIX: Force Eevee to face Left (Pikachu) */
+        #char-boys .char { transform: scaleX(1); } /* Pikachu faces right */
+        #char-girls .char { transform: scaleX(-1) !important; } /* Eevee flipped to face left */
+
+        #shared-target { flex: 1; text-align: center; z-index: 5; }
+        .target-pic { width: 250px; height: 180px; border: 6px solid white; border-radius: 15px; background: #fff; }
+
+        /* Hit Effect */
+        #hit-effect { position: absolute; font-size: 150px; color: yellow; text-shadow: 10px 10px #f00; z-index: 2000; font-weight: 900; pointer-events: none; display: none; }
+        .boom-anim { display: block !important; animation: boom 0.5s forwards; }
+        @keyframes boom { 0% { transform: scale(0.5); opacity: 0; } 50% { transform: scale(1.5); opacity: 1; } 100% { transform: scale(2); opacity: 0; } }
+
+        /* Spelling */
+        #spelling-sides { display: flex; height: 42vh; background: #0a0a0a; border-top: 3px solid #333; }
+        .side { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .answer-box { display: flex; gap: 8px; min-height: 70px; }
+        .letter-slot { width: 50px; height: 60px; border-bottom: 5px solid #444; font-size: 45px; color: #0f0; text-align: center; }
+        .grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 450px; margin-top: 10px; }
+        .l-btn { padding: 15px 25px; font-size: 32px; border-radius: 12px; background: #fff; cursor: pointer; border: none; border-bottom: 6px solid #999; color: #000; font-weight: bold; }
+
+        .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.95); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 5000; }
+        .main-btn { padding: 25px 60px; font-size: 40px; background: #ffcc00; border-radius: 20px; cursor: pointer; border: none; box-shadow: 0 10px 0 #cc9900; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div id="game-bg"></div>
+    
+    <audio id="snd-hit" preload="auto" src="https://actions.google.com/sounds/v1/cartoon/cartoon_boing.ogg"></audio>
+    <audio id="snd-correct" preload="auto" src="https://actions.google.com/sounds/v1/levels/pop_up_off.ogg"></audio>
+    <audio id="snd-clap" preload="auto" src="https://actions.google.com/sounds/v1/ambiences/clapping_crowd.ogg"></audio>
+
+    <div id="start-screen" class="overlay">
+        <h1 style="font-size: 60px; color: yellow;">BATTLE ARENA</h1>
+        <button class="main-btn" onclick="startGame()">START GAME!</button>
+    </div>
+
+    <div id="hit-effect">BOOM!</div>
+
+    <div class="hud">
+        <div class="hp-container">
+            <div style="color: #00a2ff;">BOYS</div>
+            <div class="hp-bar"><div id="hp-boys" class="hp-fill"></div></div>
+        </div>
+        <div class="hp-container">
+            <div style="color: #ff4d4d;">GIRLS</div>
+            <div class="hp-bar"><div id="hp-girls" class="hp-fill"></div></div>
+        </div>
+    </div>
+
+    <div id="arena">
+        <div id="char-boys" class="char-box"><img src="pika.png" id="pika-img" class="char"></div>
+        <div id="shared-target"><img id="main-pic" class="target-pic"></div>
+        <div id="char-girls" class="char-box"><img src="eevee.png" id="eevee-img" class="char"></div>
+    </div>
+
+    <div id="spelling-sides">
+        <div class="side" id="side-boys">
+            <div id="ans-boys" class="answer-box"></div>
+            <div id="grid-boys" class="grid"></div>
+        </div>
+        <div class="side" id="side-girls">
+            <div id="ans-girls" class="answer-box"></div>
+            <div id="grid-girls" class="grid"></div>
+        </div>
+    </div>
+
+    <div id="end-screen" class="overlay" style="display:none;">
+        <h1 id="win-title" style="font-size: 8vw; color: #ffcc00; margin:0;">WINNER!</h1>
+        <div style="display: flex; gap: 40px; align-items: center; justify-content: center;">
+            <div class="char-box"><img id="pika-res" class="char"></div>
+            <div class="char-box"><img id="eevee-res" class="char"></div> </div>
+        <h2 id="win-msg" style="font-size: 50px;"></h2>
+        <button class="main-btn" onclick="location.reload()">REMATCH</button>
+    </div>
+
+    <script>
+        const words = ["bread", "chicken", "salad", "soup", "noodles", "pizza", "spaghetti", "sandwich", "fries", "sushi", "steak"];
+        let bHP = 100, gHP = 100, active = false, curWord = "";
+        let pState = { boys: { cur: "", used: [] }, girls: { cur: "", used: [] } };
+        let currentScramble = [];
+
+        function startGame() {
+            [document.getElementById('snd-hit'), document.getElementById('snd-correct'), document.getElementById('snd-clap')].forEach(s => {
+                s.play().then(() => { s.pause(); s.currentTime = 0; });
+            });
+            document.getElementById('start-screen').style.display = 'none';
+            active = true;
+            nextRound();
+        }
+
+        function playSound(id) {
+            const s = document.getElementById(id);
+            if(s) { s.currentTime = 0; s.play().catch(e => console.log("Sound block")); }
+        }
+
+        function nextRound() {
+            curWord = words[Math.floor(Math.random() * words.length)];
+            document.getElementById('main-pic').src = curWord + ".jpg";
+            pState.boys = { cur: "", used: [] }; pState.girls = { cur: "", used: [] };
+            currentScramble = curWord.split('').map((l, i) => ({l, i})).sort(() => Math.random() - 0.5);
+            render('boys'); render('girls');
+        }
+
+        function render(team) {
+            const ans = document.getElementById(`ans-${team}`);
+            ans.innerHTML = "";
+            for(let i=0; i<curWord.length; i++){
+                const s = document.createElement('div');
+                s.className = 'letter-slot';
+                s.innerText = pState[team].cur[i] || "";
+                ans.appendChild(s);
+            }
+            const grid = document.getElementById(`grid-${team}`);
+            grid.innerHTML = "";
+            currentScramble.forEach(item => {
+                const b = document.createElement('button');
+                b.className = 'l-btn';
+                if(pState[team].used.includes(item.i)) b.style.visibility = 'hidden';
+                b.innerText = item.l;
+                b.onclick = () => tap(team, item.l, item.i);
+                grid.appendChild(b);
+            });
+        }
+
+        function tap(team, letter, idx) {
+            if(!active) return;
+            if(letter === curWord[pState[team].cur.length]) {
+                pState[team].cur += letter; pState[team].used.push(idx);
+                playSound('snd-correct');
+                if(pState[team].cur === curWord) { active = false; attack(team); } 
+                else { render(team); }
+            } else {
+                pState[team].cur = ""; pState[team].used = []; render(team);
+            }
+        }
+
+        function attack(team) {
+            const isBoys = (team === 'boys');
+            const atkBox = document.getElementById(isBoys ? 'char-boys' : 'char-girls');
+            const atkImg = document.getElementById(isBoys ? 'pika-img' : 'eevee-img');
+            
+            // TARGET: Susugod hanggang sa pwesto ng kalaban
+            const dashDistance = isBoys ? '65vw' : '-65vw';
+
+            atkImg.src = isBoys ? "pika_attack.png" : "neweevee_attack.webp";
+
+            const anim = atkBox.animate([
+                { transform: 'translateX(0)' },
+                { transform: `translateX(${dashDistance}) scale(1.2)`, offset: 0.5 },
+                { transform: 'translateX(0)' }
+            ], { duration: 600, easing: 'ease-in-out' });
+
+            setTimeout(() => {
+                playSound('snd-hit');
+                const boom = document.getElementById('hit-effect');
+                boom.style.left = isBoys ? "80%" : "20%"; // Boom appears on the victim
+                boom.innerText = isBoys ? "POW!" : "BOOM!";
+                boom.classList.add('boom-anim');
+
+                if(isBoys) { gHP -= 25; document.getElementById('hp-girls').style.width = gHP + "%"; }
+                else { bHP -= 25; document.getElementById('hp-boys').style.width = bHP + "%"; }
+
+                setTimeout(() => {
+                    boom.classList.remove('boom-anim');
+                    if(bHP <= 0 || gHP <= 0) doKO();
+                }, 400);
+            }, 300);
+
+            anim.onfinish = () => {
+                atkImg.src = isBoys ? "pika.png" : "eevee.png";
+                if(!active && bHP > 0 && gHP > 0) { active = true; nextRound(); }
+            };
+        }
+
+        function doKO() {
+            playSound('snd-clap');
+            document.getElementById('end-screen').style.display = 'flex';
+            const pRes = document.getElementById('pika-res');
+            const eRes = document.getElementById('eevee-res');
+            
+            if(bHP > 0) {
+                pRes.src = "newpika_win.gif"; 
+                eRes.src = "neweevee_lose.gif";
+                document.getElementById('win-msg').innerText = "BOYS TEAM WINS!";
+            } else {
+                eRes.src = "neweevee_win.gif"; 
+                pRes.src = "newpika_lose.gif";
+                document.getElementById('win-msg').innerText = "GIRLS TEAM WINS!";
+            }
+        }
+    </script>
+</body>
+</html>

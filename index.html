@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grade 5 - Unit 3</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --bg: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Arial Rounded MT Bold', sans-serif;
+            background: var(--bg);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+        }
+
+        header {
+            background: var(--primary);
+            color: white;
+            width: 100%;
+            padding: 30px 0;
+            text-align: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+
+        h1 { margin: 0; font-size: 2.2rem; letter-spacing: 1px; }
+
+        .container {
+            max-width: 1000px;
+            width: 90%;
+            margin: auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 25px;
+            padding: 20px 0;
+        }
+
+        .card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px 15px;
+            text-align: center;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+            text-decoration: none;
+            color: #333;
+            transition: 0.3s;
+            border: 2px solid transparent;
+        }
+
+        .card:hover {
+            transform: translateY(-10px);
+            border-color: var(--accent);
+            box-shadow: 0 12px 30px rgba(0,0,0,0.15);
+        }
+
+        .icon { font-size: 4.5rem; margin-bottom: 20px; display: block; }
+        .card h3 { margin: 10px 0; font-size: 1.3rem; text-transform: uppercase; }
+
+        .btn-open {
+            margin-top: 15px;
+            padding: 10px 40px;
+            background: var(--accent);
+            color: white;
+            border-radius: 50px;
+            font-weight: bold;
+            display: inline-block;
+            transition: 0.2s;
+            border: none;
+        }
+
+        .card:hover .btn-open { background: var(--primary); }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>GRADE 5 - UNIT 3</h1>
+</header>
+
+<div class="container">
+    
+    <a href="whiteboard.html" class="card">
+        <span class="icon">⭐</span>
+        <h3>WHITEBOARD</h3>
+        <div class="btn-open">OPEN</div>
+    </a>
+
+    <a href="Grade5_U3.pptx" target="_blank" class="card">
+        <span class="icon">📖</span>
+        <h3>LESSON PROPER</h3>
+        <div class="btn-open">OPEN</div>
+    </a>
+
+    <a href="HWG 6- Grade 5 Unit 3 html game/Activity.html" target="_blank" class="card">
+        <span class="icon">📝</span>
+        <h3>ACTIVITY</h3>
+        <div class="btn-open">OPEN</div>
+    </a>
+
+    <a href="HWG 6- Grade 5 Unit 3 html game/spelling.html" target="_blank" class="card">
+        <span class="icon">🔡</span>
+        <h3>SPELLING</h3>
+        <div class="btn-open">OPEN</div>
+    </a>
+
+</div>
+
+</body>
+</html>

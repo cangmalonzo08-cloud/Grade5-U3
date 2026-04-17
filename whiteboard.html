@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Duel Board Pro - Palm Erase Edition</title>
+    <style>
+        :root {
+            --primary: #2c3e50; --accent: #3498db; --danger: #e74c3c;
+            --success: #2ecc71; --warning: #f1c40f; --bg: #ecf0f1;
+            --sidebar-width: 350px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Arial Rounded MT Bold', sans-serif; }
+        
+        body { 
+            background: var(--bg); height: 100vh; width: 100vw;
+            display: flex; flex-direction: column; overflow: hidden; position: fixed; 
+        }
+
+        header {
+            background: var(--primary); color: white; padding: 10px 20px;
+            display: flex; justify-content: space-between; align-items: center;
+            z-index: 100; height: 70px; flex-shrink: 0; box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .timer-container {
+            position: absolute; left: 50%; transform: translateX(-50%);
+            display: flex; align-items: center; gap: 10px;
+            background: rgba(0,0,0,0.3); padding: 5px 20px; border-radius: 50px;
+        }
+
+        #timer-display { font-family: monospace; font-size: 2.2rem; font-weight: bold; min-width: 110px; color: var(--warning); }
+        .timer-btn { background: #5d6d7e; border: none; color: white; padding: 6px 12px; border-radius: 5px; cursor: pointer; font-size: 0.8rem; }
+        
+        #bomb-alert {
+            position: fixed; top: 55%; left: 50%; transform: translate(-50%, -50%) scale(0);
+            font-size: 200px; z-index: 999; transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); pointer-events: none;
+        }
+        #bomb-alert.show { transform: translate(-50%, -50%) scale(1); }
+
+        main { display: flex; flex: 1; overflow: hidden; position: relative; }
+
+        aside { 
+            width: var(--sidebar-width); background: white; border-right: 3px solid #bdc3c7; 
+            display: flex; flex-direction: column; height: 100%;
+        }
+
+        .class-tabs { display: grid; grid-template-columns: repeat(7, 2fr); gap: 2px; background: #ccc; padding: 5px; flex-shrink: 0; }
+        .tab { padding: 8px 0; font-size: 0.7rem; text-align: center; background: #fff; cursor: pointer; border: 1px solid #ddd; }
+        .tab.active { background: var(--accent); color: white; font-weight: bold; }
+
+        .sidebar-controls { padding: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #f2f4f4; flex-shrink: 0; }
+        .ctrl-btn { padding: 12px; border: none; border-radius: 6px; color: white; cursor: pointer; font-weight: bold; box-shadow: 0 4px #999; }
+        .ctrl-btn:active { transform: translateY(2px); box-shadow: 0 2px #666; }
+        .btn-pick { background: var(--success); }
+        .btn-reset { background: var(--warning); color: #333; }
+        .btn-wipe { background: var(--danger); grid-column: span 2; }
+
+        .student-list { flex: 1; overflow-y: auto; padding: 10px; background: #fff; scrollbar-width: thin; }
+        .student-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; padding: 5px; border-radius: 6px; background: #f8f9f9; border: 1px solid #eee; }
+        .student-row.picked { background: #d5f5e3 !important; border-color: var(--success); }
+        .student-row.shuffling { background: var(--warning) !important; transform: scale(1.02); }
+        
+        .name-input { flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.95rem; font-weight: bold; }
+        .student-row:nth-child(4n+1) .name-input { background: #fff8f8; color: #c0392b; }
+        .student-row:nth-child(4n+2) .name-input { background: #f8fbff; color: #2980b9; }
+        .student-row:nth-child(4n+3) .name-input { background: #f8fff8; color: #27ae60; }
+        .student-row:nth-child(4n+4) .name-input { background: #fffdf0; color: #f39c12; }
+
+        .score-val { width: 30px; text-align: center; font-weight: bold; font-size: 1.1rem; }
+        .score-btn { width: 28px; height: 28px; border: none; background: #d5dbdb; border-radius: 4px; cursor: pointer; font-weight: bold; }
+
+        .workspace { flex: 1; position: relative; background: #fff; overflow: hidden; }
+        canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+        .mid-line { position: absolute; left: 50%; top: 0; bottom: 0; border-left: 3px dashed #bdc3c7; display: none; pointer-events: none; }
+
+        .dual-controls-container { position: absolute; bottom: 20px; width: 100%; display: none; justify-content: space-between; padding: 0 30px; pointer-events: none; }
+        .side-toolbar { background: rgba(255, 255, 255, 0.95); padding: 15px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); display: flex; gap: 10px; pointer-events: auto; border: 3px solid var(--primary); align-items: center; }
+
+        footer { background: white; padding: 15px; display: flex; justify-content: center; gap: 30px; border-top: 2px solid #ddd; height: 85px; flex-shrink: 0; }
+        .tool-btn { padding: 10px 20px; border: none; border-radius: 8px; cursor: pointer; background: #eee; font-weight: bold; }
+        .tool-btn.active { background: var(--accent); color: white; }
+        .color-dot { width: 35px; height: 35px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; }
+        .color-dot.active { border-color: #333; transform: scale(1.1); }
+
+        .dual-mode aside { display: none; }
+        .dual-mode .dual-controls-container { display: flex; }
+        .dual-mode footer { display: none; }
+        .dual-mode .mid-line { display: block; }
+    </style>
+</head>
+<body onclick="initAudio()">
+
+<div id="bomb-alert">💣</div>
+
+<header>
+    <div style="font-size: 1.5rem;">⭐ DUEL BOARD</div>
+    <div class="timer-container">
+        <button class="timer-btn" onclick="adjustTimer(60)">+1m</button>
+        <button class="timer-btn" onclick="adjustTimer(10)">+10s</button>
+        <div id="timer-display">00:00</div>
+        <button class="timer-btn" style="background:var(--success); font-weight:bold;" id="timer-toggle" onclick="toggleTimer()">START</button>
+        <button class="timer-btn" style="background:var(--danger);" onclick="resetTimer()">ZERO</button>
+    </div>
+    <button class="tool-btn" style="background:#8e44ad; color:white;" onclick="toggleDual()">DUAL MODE</button>
+</header>
+
+<main>
+    <aside id="sidebar">
+        <div class="class-tabs" id="class-tabs"></div>
+        <div class="sidebar-controls">
+            <button class="ctrl-btn btn-pick" onclick="pickRandom()">Random Picker</button>
+            <button class="ctrl-btn btn-reset" onclick="resetPool()">Reset Pool</button>
+            <button class="ctrl-btn btn-wipe" onclick="wipeScores()">Wipe Sheet (Scores)</button>
+        </div>
+        <div class="student-list" id="student-list"></div>
+    </aside>
+
+    <div class="workspace">
+        <div class="mid-line"></div>
+        <canvas id="canvas"></canvas>
+        <div class="dual-controls-container">
+            <div class="side-toolbar">
+                <b style="color:var(--danger)">P1</b>
+                <button class="tool-btn active" id="l-pen" onclick="setSideTool('left', 'pen')">Pen</button>
+                <button class="tool-btn" id="l-eraser" onclick="setSideTool('left', 'eraser')">Eraser</button>
+                <input type="color" onchange="setSideColor('left', this.value)" value="#e74c3c">
+                <button class="timer-btn" style="background:var(--danger)" onclick="clearSide('left')">Clear L</button>
+            </div>
+            <div class="side-toolbar">
+                <b style="color:var(--accent)">P2</b>
+                <button class="tool-btn active" id="r-pen" onclick="setSideTool('right', 'pen')">Pen</button>
+                <button class="tool-btn" id="r-eraser" onclick="setSideTool('right', 'eraser')">Eraser</button>
+                <input type="color" onchange="setSideColor('right', this.value)" value="#3498db">
+                <button class="timer-btn" style="background:var(--danger)" onclick="clearSide('right')">Clear R</button>
+            </div>
+        </div>
+    </div>
+</main>
+
+<footer id="footer">
+    <div style="display: flex; align-items: center; gap: 15px;">
+        <button class="tool-btn active" id="pen-main" onclick="setMainTool('pen')">Pen</button>
+        <button class="tool-btn" id="eraser-main" onclick="setMainTool('eraser')">Eraser</button>
+        <div class="color-dot active" style="background: #000;" onclick="setMainColor('#000', this)"></div>
+        <div class="color-dot" style="background: #e74c3c;" onclick="setMainColor('#e74c3c', this)"></div>
+        <div class="color-dot" style="background: #3498db;" onclick="setMainColor('#3498db', this)"></div>
+        <input type="range" min="2" max="60" value="8" id="size-slider">
+        <span style="font-size: 0.7rem; color: #666;">Size / Palm Eraser active</span>
+    </div>
+    <button class="timer-btn" style="background:var(--danger); padding: 10px 25px; font-weight:bold;" onclick="clearFullCanvas()">Clear Board</button>
+</footer>
+
+<script>
+    // --- Audio ---
+    let audioCtx = null;
+    function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    function playSound(f, t, d, v=0.1) {
+        if(!audioCtx) return;
+        let o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = t; o.frequency.setValueAtTime(f, audioCtx.currentTime);
+        g.gain.setValueAtTime(v, audioCtx.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + d);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + d);
+    }
+
+    const sfx = {
+        tick: () => playSound(600, 'sine', 0.05, 0.05),
+        shuf: () => playSound(300 + Math.random()*500, 'square', 0.03, 0.02),
+        win: () => { playSound(400, 'sine', 0.2, 0.2); setTimeout(()=>playSound(600, 'sine', 0.4, 0.2), 100); },
+        boom: () => { playSound(100, 'sawtooth', 0.8, 0.4); playSound(50, 'sawtooth', 1, 0.4); }
+    };
+
+    // --- State ---
+    const names = ["501","502","503","504","505","506","508","601","602","603","604","605","606","607"];
+    let state = {
+        cur: 0,
+        classes: names.map(n => ({ name:n, students: Array.from({length:30}, (_,i)=>({name:`Student ${i+1}`, score:0, picked:false})) })),
+        isDual: false
+    };
+
+    const saved = localStorage.getItem('duel_v5');
+    if(saved) state = JSON.parse(saved);
+    const save = () => localStorage.setItem('duel_v5', JSON.stringify(state));
+
+    // --- Drawing Engine (Pointer Events for Palm Detection) ---
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    let isDrawing = false;
+    let mainT = {m:'pen', c:'#000'}, leftT = {m:'pen', c:'#e74c3c'}, rightT = {m:'pen', c:'#3498db'};
+
+    function initCanvas() {
+        canvas.width = canvas.offsetWidth;
+        canvas.height = canvas.offsetHeight;
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    }
+    window.addEventListener('resize', initCanvas);
+    setTimeout(initCanvas, 300);
+
+    // DYNAMIC WIDTH LOGIC
+    function getPointerSize(e) {
+        // Ang e.width at e.height ay pixel size ng contact area sa touchscreen.
+        // Sa mouse, ito ay karaniwang 1. Sa palad, ito ay lumalaki hanggang 50-100+.
+        let contactArea = Math.max(e.width, e.height);
+        let baseSize = parseInt(document.getElementById('size-slider').value);
+        
+        // Kapag Eraser mode, i-multiply ang contact area para sa "Palm Wipe" effect.
+        // Kapag daliri lang (contact < 10), gamitin ang baseSize.
+        if (contactArea > 15) {
+            return contactArea * 2.5; // Palm erase effect
+        }
+        return baseSize;
+    }
+
+    function getPos(e) {
+        let r = canvas.getBoundingClientRect();
+        return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    function pointerDown(e) {
+        isDrawing = true;
+        ctx.beginPath();
+        let p = getPos(e);
+        ctx.moveTo(p.x, p.y);
+    }
+
+    function pointerMove(e) {
+        if (!isDrawing) return;
+        let p = getPos(e);
+        let cfg = state.isDual ? (p.x < canvas.width/2 ? leftT : rightT) : mainT;
+        
+        let dynamicWidth = getPointerSize(e);
+
+        ctx.strokeStyle = cfg.m === 'eraser' ? '#ffffff' : cfg.c;
+        ctx.lineWidth = dynamicWidth;
+        
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+    }
+
+    function pointerUp() { isDrawing = false; ctx.beginPath(); }
+
+    canvas.addEventListener('pointerdown', pointerDown);
+    canvas.addEventListener('pointermove', pointerMove);
+    canvas.addEventListener('pointerup', pointerUp);
+    canvas.addEventListener('pointercancel', pointerUp);
+
+    // --- UI/Sidebar ---
+    function render() {
+        const tCont = document.getElementById('class-tabs');
+        tCont.innerHTML = '';
+        state.classes.forEach((c,i)=>{
+            let d = document.createElement('div');
+            d.className = `tab ${state.cur===i?'active':''}`;
+            d.innerText = c.name;
+            d.onclick = () => { state.cur=i; save(); render(); };
+            tCont.appendChild(d);
+        });
+
+        const sList = document.getElementById('student-list');
+        sList.innerHTML = '';
+        state.classes[state.cur].students.forEach((s,i)=>{
+            let r = document.createElement('div');
+            r.className = `student-row ${s.picked?'picked':''}`;
+            r.id = `row-${i}`;
+            r.innerHTML = `
+                <span style="width:20px; font-size:0.8rem">${i+1}</span>
+                <input type="checkbox" disabled ${s.picked?'checked':''}>
+                <input type="text" class="name-input" value="${s.name}" onchange="updS(${i},'name',this.value)">
+                <button class="score-btn" onclick="updS(${i},'score',${s.score-1})">-</button>
+                <span class="score-val">${s.score}</span>
+                <button class="score-btn" onclick="updS(${i},'score',${s.score+1})">+</button>
+            `;
+            sList.appendChild(r);
+        });
+    }
+
+    function updS(i, f, v) { state.classes[state.cur].students[i][f]=v; save(); render(); }
+
+    async function pickRandom() {
+        let studs = state.classes[state.cur].students;
+        let avail = studs.map((s,i)=>s.picked?null:i).filter(v=>v!==null);
+        if(!avail.length) return alert("Reset Pool muna!");
+
+        const sList = document.getElementById('student-list');
+        for(let i=0; i<25; i++) {
+            let temp = avail[Math.floor(Math.random()*avail.length)];
+            let el = document.getElementById(`row-${temp}`);
+            el.classList.add('shuffling');
+            sfx.shuf();
+            sList.scrollTop = el.offsetTop - (sList.offsetHeight/2);
+            await new Promise(r=>setTimeout(r, 30)); 
+            el.classList.remove('shuffling');
+        }
+
+        let winIdx = avail[Math.floor(Math.random()*avail.length)];
+        studs[winIdx].picked = true;
+        sfx.win();
+        save(); render();
+        let winEl = document.getElementById(`row-${winIdx}`);
+        sList.scrollTop = winEl.offsetTop - (sList.offsetHeight/2);
+    }
+
+    function resetPool() { state.classes[state.cur].students.forEach(s=>s.picked=false); save(); render(); }
+    function wipeScores() { if(confirm("Wipe all scores?")){ state.classes[state.cur].students.forEach(s=>s.score=0); save(); render(); } }
+
+    // --- Tools Control ---
+    function toggleDual() { state.isDual = !state.isDual; document.body.classList.toggle('dual-mode', state.isDual); setTimeout(initCanvas, 350); }
+    function clearSide(s) { if(s==='left') ctx.clearRect(0,0,canvas.width/2,canvas.height); else ctx.clearRect(canvas.width/2,0,canvas.width/2,canvas.height); }
+    function clearFullCanvas() { ctx.clearRect(0,0,canvas.width,canvas.height); }
+    function setMainTool(m) { mainT.m=m; document.getElementById('pen-main').classList.toggle('active',m==='pen'); document.getElementById('eraser-main').classList.toggle('active',m==='eraser'); }
+    function setMainColor(c,el) { mainT.c=c; document.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('active')); el.classList.add('active'); setMainTool('pen'); }
+    function setSideTool(s,m) { if(s==='left') leftT.m=m; else rightT.m=m; document.getElementById(`${s[0]}-pen`).classList.toggle('active',m==='pen'); document.getElementById(`${s[0]}-eraser`).classList.toggle('active',m==='eraser'); }
+    function setSideColor(s,c) { if(s==='left') leftT.c=c; else rightT.c=c; }
+
+    // --- Timer ---
+    let tSecs = 0, tRun = false, tInt;
+    function adjustTimer(a) { tSecs += a; updateT(); }
+    function resetTimer() { tSecs = 0; if(tRun) toggleTimer(); updateT(); document.getElementById('bomb-alert').classList.remove('show'); }
+    function updateT() {
+        let m = Math.floor(tSecs/60).toString().padStart(2,'0'), s = (tSecs%60).toString().padStart(2,'0');
+        document.getElementById('timer-display').innerText = `${m}:${s}`;
+    }
+    function toggleTimer() {
+        let b = document.getElementById('timer-toggle');
+        if(tRun) { clearInterval(tInt); b.innerText="START"; b.style.background="var(--success)"; }
+        else {
+            if(tSecs<=0) return;
+            tInt = setInterval(()=>{
+                tSecs--; updateT(); if(tSecs>0) sfx.tick();
+                if(tSecs<=0) { clearInterval(tInt); tRun=false; b.innerText="START"; sfx.boom(); document.getElementById('bomb-alert').classList.add('show'); }
+            },1000);
+            b.innerText="STOP"; b.style.background="var(--danger)";
+        }
+        tRun = !tRun;
+    }
+
+    render();
+    updateT();
+</script>
+</body>
+</html>
